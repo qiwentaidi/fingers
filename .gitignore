@@ -17,6 +17,7 @@ coverage.out
 !discovered_request_test.go
 !sdk_log_output_test.go
 !lib/sdk_log_output_test.go
+!screenshot_test.go
 
 # Logs and local environment
 *.log

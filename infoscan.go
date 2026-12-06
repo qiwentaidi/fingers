@@ -497,9 +497,9 @@ func (s *FingerScanner) fingerScanTargets(ctrlCtx context.Context, callback Resu
 
 		// 截屏
 		var screenshotPath string
-		if scanTarget.CaptureImage && s.screenshot && (finalURL.Scheme == "https" || finalURL.Scheme == "http") {
+		if scanTarget.CaptureImage && s.screenshot && screenshotAllowed(ctrlCtx) && (finalURL.Scheme == "https" || finalURL.Scheme == "http") {
 			if screenshotPath, err = s.captureScreenshot(ctrlCtx, finalURL.String()); err != nil {
-				if s.shouldReportScreenshotDiagnostics() {
+				if s.shouldReportScreenshotDiagnostics() && screenshotAllowed(ctrlCtx) {
 					logger.Default.Warning("%s 截屏失败: %v", finalURL.String(), err)
 				}
 			}
@@ -777,9 +777,9 @@ func (s *FingerScanner) ActiveFingerScan(ctx context.Context, callback ResultCal
 			}
 			// 截屏
 			var screenshotPath string
-			if s.screenshot && (fp.URL.Scheme == "https" || fp.URL.Scheme == "http") {
+			if s.screenshot && screenshotAllowed(ctx) && (fp.URL.Scheme == "https" || fp.URL.Scheme == "http") {
 				if screenshotPath, err = s.captureScreenshot(ctx, fullURL); err != nil {
-					if s.shouldReportScreenshotDiagnostics() {
+					if s.shouldReportScreenshotDiagnostics() && screenshotAllowed(ctx) {
 						logger.Default.Warning("%s 截屏失败: %v", fp.URL.String(), err)
 					}
 				}
@@ -1046,10 +1046,10 @@ func (s *FingerScanner) probeMultiPathFingerprint(ctx context.Context, task Acti
 	}
 
 	var screenshotPath string
-	if s.screenshot && (task.URL.Scheme == "https" || task.URL.Scheme == "http") {
+	if s.screenshot && screenshotAllowed(ctx) && (task.URL.Scheme == "https" || task.URL.Scheme == "http") {
 		var err error
 		screenshotPath, err = s.captureScreenshot(ctx, firstURL)
-		if err != nil && s.shouldReportScreenshotDiagnostics() {
+		if err != nil && s.shouldReportScreenshotDiagnostics() && screenshotAllowed(ctx) {
 			logger.Default.Warning("%s 截屏失败: %v", firstURL, err)
 		}
 	}

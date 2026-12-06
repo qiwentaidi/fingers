@@ -525,9 +525,9 @@ func (s *FingerScanner) probeHostTokenActivePath(ctx context.Context, task hostT
 	}
 
 	var screenshotPath string
-	if s.screenshot && (task.base.Scheme == "https" || task.base.Scheme == "http") {
+	if s.screenshot && screenshotAllowed(ctx) && (task.base.Scheme == "https" || task.base.Scheme == "http") {
 		if screenshotPath, err = s.captureScreenshot(ctx, fullURL); err != nil {
-			if s.shouldReportScreenshotDiagnostics() {
+			if s.shouldReportScreenshotDiagnostics() && screenshotAllowed(ctx) {
 				logger.Default.Warning("%s 截屏失败: %v", fullURL, err)
 			}
 		}
@@ -655,10 +655,10 @@ func (s *FingerScanner) hydrateHostTokenPathResult(ctx context.Context, probe ho
 	}
 
 	var screenshotPath string
-	if s.screenshot && (probe.candidateURL.Scheme == "https" || probe.candidateURL.Scheme == "http") {
+	if s.screenshot && screenshotAllowed(ctx) && (probe.candidateURL.Scheme == "https" || probe.candidateURL.Scheme == "http") {
 		capturedPath, err := s.captureScreenshot(ctx, probe.candidateURL.String())
 		if err != nil {
-			if s.shouldReportScreenshotDiagnostics() {
+			if s.shouldReportScreenshotDiagnostics() && screenshotAllowed(ctx) {
 				logger.Default.Warning("%s 截屏失败: %v", probe.candidateURL.String(), err)
 			}
 		} else {

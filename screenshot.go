@@ -242,9 +242,22 @@ func (s *FingerScanner) captureScreenshot(ctx context.Context, targetURL string)
 	return s.screenshotBrowser.Capture(ctx, targetURL, s.screenshotStore, s.shouldReportScreenshotDiagnostics())
 }
 
+// screenshotAllowed 报告扫描是否仍允许发起截图。
+// 任务停止/暂停后，调用方不应再创建浏览器标签页、发起 preflight/兜底请求，
+// 也不应把取消导致的失败记录成截图错误。
+func screenshotAllowed(ctx context.Context) bool {
+	return ctx != nil && ctx.Err() == nil
+}
+
 func (b *screenshotBrowser) Capture(ctx context.Context, targetURL string, store assetStore, enableLog bool) (string, error) {
+	if !screenshotAllowed(ctx) {
+		return "", ctx.Err()
+	}
 	if err := preflightHeadlessDocument(ctx, targetURL, b.proxy); err != nil {
 		return "", err
+	}
+	if !screenshotAllowed(ctx) {
+		return "", ctx.Err()
 	}
 
 	baseName := renameOutput(targetURL)
@@ -264,11 +277,15 @@ func (b *screenshotBrowser) Capture(ctx context.Context, targetURL string, store
 		acceptJavaScriptDialogs(tabCtx)
 		buf, lastErr = captureBrowserPageScreenshot(tabCtx, targetURL)
 		cancelTab()
+		if lastErr != nil && !screenshotAllowed(ctx) {
+			<-b.tabSlots
+			return "", ctx.Err()
+		}
 
 		if lastErr != nil {
 			fallbackTabCtx, cancelFallbackTab := chromedp.NewContext(b.browserCtx)
 			acceptJavaScriptDialogs(fallbackTabCtx)
-			fallbackBuf, fallbackErr := captureFetchedHTMLScreenshot(b.browserCtx, fallbackTabCtx, targetURL)
+			fallbackBuf, fallbackErr := captureFetchedHTMLScreenshot(ctx, fallbackTabCtx, targetURL)
 			cancelFallbackTab()
 			if fallbackErr == nil {
 				buf = fallbackBuf
@@ -288,13 +305,17 @@ func (b *screenshotBrowser) Capture(ctx context.Context, targetURL string, store
 			return location, nil
 		}
 
-		if enableLog {
+		if enableLog && screenshotAllowed(ctx) {
 			logger.Default.Warning("[screenshot] attempt %d failed for %s: %v", attempt, targetURL, lastErr)
+		}
+		if !screenshotAllowed(ctx) {
+			return "", ctx.Err()
 		}
 		time.Sleep(1 * time.Second)
 	}
 
-	return "", fmt.Errorf("截图失败: %v", lastErr)
+	// 调用方统一以 "截屏失败: " 记录，这里不再重复包裹 "截图失败: "。
+	return "", lastErr
 }
 
 func acceptJavaScriptDialogs(tabCtx context.Context) {
